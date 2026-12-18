@@ -31,6 +31,97 @@ def is_reparse(st) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & REPARSE_POINT)
 
 
+# --------------------------------------------------------------------------
+# 删除保护 / 重复文件判定辅助
+# --------------------------------------------------------------------------
+# 绝对不允许通过「大文件 / 重复文件 / 长期未用」删除的目录（系统与程序安装目录）。
+# 垃圾清理走规则引擎，不受这里限制（Windows 临时目录等仍可正常清理）。
+_CRITICAL_TOP = {
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "$recycle.bin",
+    "system volume information",
+    "recovery",
+    "perflogs",
+    "boot",
+}
+
+# 看起来像程序/系统文件（重复文件扫描时默认不勾选，用户可以手动选）
+_PROGRAM_DIRS = {
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "$recycle.bin",
+    "system volume information",
+    "recovery",
+    "perflogs",
+    "winsxs",
+    "node_modules",
+    ".git",
+    "site-packages",
+    "dist-packages",
+    "venv",
+    ".venv",
+    "__pycache__",
+    "windowsapps",
+    "$windows.~bt",
+    "$windows.~ws",
+}
+
+_PROGRAM_EXTS = {".dll", ".exe", ".sys", ".ocx", ".drv", ".cpl", ".scr"}
+
+
+def is_critical_delete_path(path: str) -> bool:
+    """系统/程序安装目录里的文件一律拒绝删除（大文件、重复文件、长期未用共用）。"""
+    try:
+        p = os.path.normcase(os.path.abspath(path))
+    except Exception:
+        return True
+    _, rest = os.path.splitdrive(p)
+    parts = [x for x in rest.split(os.sep) if x]
+    if not parts:
+        return True
+    if parts[0] in _CRITICAL_TOP:
+        return True
+    return False
+
+
+def is_system_or_program_file(path: str) -> bool:
+    """判断是否程序/系统文件：重复文件扫描里默认不勾选，避免删掉程序依赖。"""
+    try:
+        p = os.path.abspath(path)
+    except Exception:
+        return True
+    if os.path.splitext(p)[1].lower() in _PROGRAM_EXTS:
+        return True
+    _, rest = os.path.splitdrive(os.path.normcase(p))
+    parts = [x for x in rest.split(os.sep) if x]
+    if not parts:
+        return True
+    for i, seg in enumerate(parts[:-1]):
+        if seg in _PROGRAM_DIRS:
+            return True
+        # %LOCALAPPDATA%\Programs 下安装的程序
+        if seg == "programs" and i > 0 and parts[i - 1] == "local":
+            return True
+    return False
+
+
+def file_identity(path: str):
+    """返回 (卷, 文件索引)；硬链接/同一文件的多个路径会得到相同值。取不到时返回 None。"""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    ino = getattr(st, "st_ino", 0)
+    if not ino:
+        return None
+    return (getattr(st, "st_dev", 0), ino)
+
+
 def normalize_roots(roots) -> list[str]:
     out = []
     for r in roots or []:

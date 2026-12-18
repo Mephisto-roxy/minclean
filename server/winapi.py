@@ -199,6 +199,24 @@ class _SHFILEOPSTRUCTW(ctypes.Structure):
     ]
 
 
+def file_alloc_size(path: str) -> int:
+    """文件在磁盘上的实际占用（考虑 NTFS 压缩/稀疏）；失败时回退逻辑大小。"""
+    if IS_WINDOWS:
+        try:
+            kernel32.GetCompressedFileSizeW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+            kernel32.GetCompressedFileSizeW.restype = wintypes.DWORD
+            hi = wintypes.DWORD(0)
+            lo = kernel32.GetCompressedFileSizeW(path, ctypes.byref(hi))
+            if lo != 0xFFFFFFFF:
+                return (int(hi.value) << 32) | int(lo)
+        except Exception:
+            pass
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
 def send_to_recycle_bin(paths: list[str]) -> dict:
     """通过 SHFileOperationW(FOF_ALLOWUNDO) 把文件移入回收站。返回成功/失败数量。"""
     if not IS_WINDOWS:

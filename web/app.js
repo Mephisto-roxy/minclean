@@ -555,13 +555,13 @@ function deleteBigSelected(recycle) {
     btn.textContent = recycle ? '正在移入回收站…' : '正在删除…';
     if (cancelBtn) cancelBtn.disabled = true;
     try {
-      const res = await api('/api/bigfiles/delete', { paths: items.map((i) => i.path), recycle });
+      const res = await api('/api/bigfiles/delete', { paths: items.map((i) => i.path), items: items.map((i) => ({ path: i.path, size: i.size, mtime: i.mtime })), recycle });
       const okPaths = new Set(items.slice(0, res.ok).map((i) => i.path));
       b.result.items = b.result.items.filter((i) => !b.selected.has(i.path));
       b.selected = new Set();
       closeModal();
-      if (recycle) toast(`已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
-      else toast(`已永久删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
+      if (recycle) toast(`已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}${res.blocked ? '，' + res.blocked + ' 个受保护已跳过' : ''}${res.changed ? '，' + res.changed + ' 个已变化已跳过' : ''}`, res.fail ? '' : 'ok');
+      else toast(`已永久删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}${res.blocked ? '，' + res.blocked + ' 个受保护已跳过' : ''}${res.changed ? '，' + res.changed + ' 个已变化已跳过' : ''}`, res.fail ? '' : 'ok');
       renderBig();
     } catch (e) {
       closeModal();
@@ -853,14 +853,14 @@ function deleteStaleSelected(recycle) {
     btn.textContent = recycle ? '正在移入回收站…' : '正在删除…';
     if (cancelBtn) cancelBtn.disabled = true;
     try {
-      const res = await api('/api/stale/delete', { paths: items.map((i) => i.path), recycle });
+      const res = await api('/api/stale/delete', { paths: items.map((i) => i.path), items: items.map((i) => ({ path: i.path, size: i.size, mtime: i.mtime })), recycle });
       s.result.items = s.result.items.filter((i) => !s.selected.has(i.path));
       s.result.found = Math.max(0, s.result.found - (res.ok || 0));
       s.result.total_bytes = Math.max(0, s.result.total_bytes - (recycle ? res.size || size : res.freed || 0));
       s.selected = new Set();
       closeModal();
-      if (recycle) toast(`已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
-      else toast(`已永久删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
+      if (recycle) toast(`已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}${res.blocked ? '，' + res.blocked + ' 个受保护已跳过' : ''}${res.changed ? '，' + res.changed + ' 个已变化已跳过' : ''}`, res.fail ? '' : 'ok');
+      else toast(`已永久删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}${res.blocked ? '，' + res.blocked + ' 个受保护已跳过' : ''}${res.changed ? '，' + res.changed + ' 个已变化已跳过' : ''}`, res.fail ? '' : 'ok');
       renderStale();
     } catch (e) {
       closeModal();
@@ -906,7 +906,10 @@ function renderDup() {
     const r = d.result;
     const allFiles = r.groups.flatMap((g) => g.files.map((f) => f.path));
     const selFiles = allFiles.filter((p) => d.selected.has(p));
-    const selSize = r.groups.reduce((s, g) => s + g.files.filter((f) => d.selected.has(f.path)).length * g.size, 0);
+    const selSize = r.groups.reduce(
+      (s, g) => s + g.files.filter((f) => d.selected.has(f.path)).reduce((x, f) => x + (f.alloc || g.size), 0),
+      0
+    );
     html += `<div class="summary-row"><span class="big">${fmtSize(r.total_wasted)}</span><span class="sub">可节省 · 发现 ${r.group_count} 组重复文件（扫描了 ${r.scanned} 个文件）</span></div>`;
     if (!r.groups.length) {
       html += `<div class="card empty-state"><div class="em-ico">✨</div><div class="em-title">没有发现重复文件</div><div class="em-sub">这个位置很干净，换个磁盘或把阈值调小再试试</div></div>`;
@@ -914,18 +917,26 @@ function renderDup() {
       html += r.groups
         .map((g, gi) => {
           const selInGroup = g.files.filter((f) => d.selected.has(f.path)).length;
+          const saveInGroup = g.files
+            .filter((f) => d.selected.has(f.path))
+            .reduce((x, f) => x + (f.alloc || g.size), 0);
           return `<div class="card dup-group">
             <div class="dup-head">
               <span class="g-title">第 ${gi + 1} 组</span>
               <span class="g-meta">${g.count} 个文件 · 每个 ${fmtSize(g.size)} · 内容相同</span>
-              <span class="g-save">可节省 ${fmtSize(selInGroup * g.size)}</span>
+              <span class="g-save">可节省 ${fmtSize(saveInGroup)}</span>
             </div>
+            ${
+              g.protected_only
+                ? '<div class="tip-bar" style="margin:0 0 10px"><span>这一组都是程序或系统文件，默认不勾选；删掉可能影响对应软件运行。</span></div>'
+                : ''
+            }
             ${g.files
               .map(
                 (f, fi) => `<div class="dup-file">
                   <input type="checkbox" class="cb dup-check" data-path="${esc(f.path)}" ${d.selected.has(f.path) ? 'checked' : ''}>
                   <div class="f-main">
-                    <div class="f-name">${esc(f.name)} ${fi === 0 && !d.selected.has(f.path) ? '<span class="badge keep">保留这份</span>' : ''}</div>
+                    <div class="f-name">${esc(f.name)} ${f.protected ? '<span class="badge admin">程序/系统</span>' : ''} ${f.path === g.keep && !d.selected.has(f.path) ? '<span class="badge keep">保留这份</span>' : ''}</div>
                     <div class="f-path" title="${esc(f.path)}">${esc(f.path)}</div>
                   </div>
                   <div class="f-date">${fmtDate(f.mtime)}</div>
@@ -1028,10 +1039,12 @@ async function startDupScan() {
     );
     if (job.status !== 'done') throw new Error(job.error || '扫描被取消');
     d.result = job.result;
-    // 每组默认保留第一份，其余勾选
+    // 每组保留建议的那份；程序/系统文件默认不勾选，避免删掉程序依赖
     d.selected = new Set();
     for (const g of d.result.groups) {
-      g.files.slice(1).forEach((f) => d.selected.add(f.path));
+      g.files.forEach((f) => {
+        if (!f.protected && f.path !== g.keep) d.selected.add(f.path);
+      });
     }
   } catch (e) {
     toast(String(e.message).includes('取消') ? '已取消' : '扫描失败：' + e.message, String(e.message).includes('取消') ? '' : 'err');
@@ -1044,17 +1057,18 @@ async function startDupScan() {
 
 function deleteDupSelected(recycle) {
   const d = state.dup;
-  const paths = [];
+  const items = [];
   let size = 0;
   for (const g of d.result.groups) {
     for (const f of g.files) {
       if (d.selected.has(f.path)) {
-        paths.push(f.path);
+        items.push({ path: f.path, size: g.size, mtime: f.mtime });
         size += g.size;
       }
     }
   }
-  if (!paths.length) return;
+  const paths = items.map((x) => x.path);
+  if (!items.length) return;
   const html = `
     <h3>${recycle ? '把 ' + paths.length + ' 个重复文件移到回收站？' : '永久删除这 ' + paths.length + ' 个重复文件？'}</h3>
     <p class="m-sub">${recycle ? '每组至少会保留一份（没勾选的那个），移到回收站后仍可还原。' : '每组没勾选的那份会保留，勾选的这些会被直接删除且无法恢复。'}</p>
@@ -1074,9 +1088,9 @@ function deleteDupSelected(recycle) {
     btn.textContent = recycle ? '正在移入回收站…' : '正在删除…';
     if (cancelBtn) cancelBtn.disabled = true;
     try {
-      const res = await api('/api/duplicates/delete', { paths, recycle });
+      const res = await api('/api/duplicates/delete', { paths, items, recycle });
       closeModal();
-      toast(recycle ? `已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}` : `已删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
+      toast(recycle ? `已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}${res.blocked ? '，' + res.blocked + ' 个受保护已跳过' : ''}${res.changed ? '，' + res.changed + ' 个已变化已跳过' : ''}` : `已删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}${res.blocked ? '，' + res.blocked + ' 个受保护已跳过' : ''}${res.changed ? '，' + res.changed + ' 个已变化已跳过' : ''}`, res.fail ? '' : 'ok');
       startDupScan();
     } catch (e) {
       closeModal();

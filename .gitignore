@@ -12,3 +12,7 @@ dist/
 # 运行/测试产物
 node_modules/
 *.log
+
+# 发布包
+*.zip
+.tmp_stale_*/

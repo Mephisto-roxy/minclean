@@ -293,7 +293,9 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self._send_json({"ok": False, "error": "任务不存在"}, 404)
             elif path in ("/api/bigfiles/delete", "/api/duplicates/delete", "/api/stale/delete"):
-                res = bigfiles.delete_files(body.get("paths") or [], recycle=bool(body.get("recycle", True)))
+                res = bigfiles.delete_files(
+                    body.get("paths") or [], recycle=bool(body.get("recycle", True)), items=body.get("items")
+                )
                 if res.get("ok"):
                     kind = "大文件清理" if path.startswith("/api/bigfiles") else "旧文件清理" if path.startswith("/api/stale") else "重复文件清理"
                     core.add_history(kind, res.get("freed", 0) or res.get("size", 0), res.get("ok", 0), "")
