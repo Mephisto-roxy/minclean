@@ -323,12 +323,17 @@ def elevate_self() -> bool:
     """通过 UAC 以管理员身份重新启动本程序（新实例使用独立端口）。"""
     if not IS_WINDOWS:
         return False
-    exe = sys.executable
-    pythonw = os.path.join(os.path.dirname(exe), "pythonw.exe")
-    if os.path.isfile(pythonw):
-        exe = pythonw
-    app_py = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
-    params = f'"{app_py}" --force-new'
+    if getattr(sys, "frozen", False):
+        # 打包后的 exe：直接以管理员身份重新启动自己
+        exe = sys.executable
+        params = "--force-new"
+    else:
+        exe = sys.executable
+        pythonw = os.path.join(os.path.dirname(exe), "pythonw.exe")
+        if os.path.isfile(pythonw):
+            exe = pythonw
+        app_py = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
+        params = f'"{app_py}" --force-new'
     try:
         rc = shell32.ShellExecuteW(None, "runas", exe, params, None, 1)
         return int(rc) > 32

@@ -6,6 +6,7 @@ python tools\make_icon.py || goto :err
 echo [2/3] 打包主程序...
 python -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --name "极简清理" ^
+  --uac-admin ^
   --icon assets\minclean.ico ^
   --add-data "web;web" ^
   --add-data "rules;rules" ^
