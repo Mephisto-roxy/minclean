@@ -211,28 +211,51 @@ def send_to_recycle_bin(paths: list[str]) -> dict:
     FOF_NOERRORUI = 0x0400
     flags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT
 
-    def _one(p: str) -> bool:
-        if not os.path.exists(p):
-            return False
+    def _delete_batch(ps: list[str]) -> bool:
         op = _SHFILEOPSTRUCTW()
         op.hwnd = None
         op.wFunc = FO_DELETE
-        op.pFrom = p + "\0\0"
+        op.pFrom = "\0".join(ps) + "\0\0"
         op.pTo = None
         op.fFlags = flags
         try:
             rc = shell32.SHFileOperationW(ctypes.byref(op))
         except Exception:
             return False
-        return rc == 0 and not os.path.exists(p)
+        return rc == 0 and not op.fAnyOperationsAborted
 
+    def _one(p: str) -> bool:
+        return _delete_batch([p])
+
+    # SHFileOperationW 一次可以处理一批文件，比逐个调用快得多（几百个文件时尤其明显）
+    batch: list[str] = []
+    BATCH_SIZE = 100
     for p in paths:
         p = os.path.abspath(p)
-        # SHFileOperationW 不支持超长路径，超长时退回逐个处理
-        if len(p) < 250 and _one(p):
-            ok += 1
-        else:
+        if not os.path.exists(p):
             fail += 1
+            continue
+        # SHFileOperationW 不支持超长路径，超长时退回逐个处理
+        if len(p) >= 250:
+            if _one(p):
+                ok += 1
+            else:
+                fail += 1
+        else:
+            batch.append(p)
+
+    for i in range(0, len(batch), BATCH_SIZE):
+        chunk = batch[i : i + BATCH_SIZE]
+        if _delete_batch(chunk):
+            ok += sum(1 for p in chunk if not os.path.exists(p))
+            fail += sum(1 for p in chunk if os.path.exists(p))
+        else:
+            # 整批失败时逐个重试，尽量把能删的删掉
+            for p in chunk:
+                if _one(p):
+                    ok += 1
+                else:
+                    fail += 1
     return {"ok": ok, "fail": fail}
 
 

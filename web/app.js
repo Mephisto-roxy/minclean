@@ -549,16 +549,22 @@ function deleteBigSelected(recycle) {
   openModal(html);
   $('#m-cancel').addEventListener('click', closeModal);
   $('#m-ok').addEventListener('click', async () => {
-    closeModal();
+    const btn = $('#m-ok');
+    const cancelBtn = $('#m-cancel');
+    btn.disabled = true;
+    btn.textContent = recycle ? '正在移入回收站…' : '正在删除…';
+    if (cancelBtn) cancelBtn.disabled = true;
     try {
       const res = await api('/api/bigfiles/delete', { paths: items.map((i) => i.path), recycle });
       const okPaths = new Set(items.slice(0, res.ok).map((i) => i.path));
       b.result.items = b.result.items.filter((i) => !b.selected.has(i.path));
       b.selected = new Set();
+      closeModal();
       if (recycle) toast(`已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
       else toast(`已永久删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
       renderBig();
     } catch (e) {
+      closeModal();
       toast('删除失败：' + e.message, 'err');
     }
   });
@@ -841,17 +847,23 @@ function deleteStaleSelected(recycle) {
   openModal(html);
   $('#m-cancel').addEventListener('click', closeModal);
   $('#m-ok').addEventListener('click', async () => {
-    closeModal();
+    const btn = $('#m-ok');
+    const cancelBtn = $('#m-cancel');
+    btn.disabled = true;
+    btn.textContent = recycle ? '正在移入回收站…' : '正在删除…';
+    if (cancelBtn) cancelBtn.disabled = true;
     try {
       const res = await api('/api/stale/delete', { paths: items.map((i) => i.path), recycle });
       s.result.items = s.result.items.filter((i) => !s.selected.has(i.path));
       s.result.found = Math.max(0, s.result.found - (res.ok || 0));
       s.result.total_bytes = Math.max(0, s.result.total_bytes - (recycle ? res.size || size : res.freed || 0));
       s.selected = new Set();
+      closeModal();
       if (recycle) toast(`已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
       else toast(`已永久删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
       renderStale();
     } catch (e) {
+      closeModal();
       toast('删除失败：' + e.message, 'err');
     }
   });
@@ -1056,12 +1068,18 @@ function deleteDupSelected(recycle) {
   openModal(html);
   $('#m-cancel').addEventListener('click', closeModal);
   $('#m-ok').addEventListener('click', async () => {
-    closeModal();
+    const btn = $('#m-ok');
+    const cancelBtn = $('#m-cancel');
+    btn.disabled = true;
+    btn.textContent = recycle ? '正在移入回收站…' : '正在删除…';
+    if (cancelBtn) cancelBtn.disabled = true;
     try {
       const res = await api('/api/duplicates/delete', { paths, recycle });
+      closeModal();
       toast(recycle ? `已把 ${res.ok} 个文件移到回收站${res.fail ? '，' + res.fail + ' 个失败' : ''}` : `已删除 ${res.ok} 个文件，释放 ${fmtSize(res.freed)}${res.fail ? '，' + res.fail + ' 个失败' : ''}`, res.fail ? '' : 'ok');
       startDupScan();
     } catch (e) {
+      closeModal();
       toast('删除失败：' + e.message, 'err');
     }
   });
