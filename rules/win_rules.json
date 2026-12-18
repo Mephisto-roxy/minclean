@@ -1,0 +1,338 @@
+{
+  "name": "极简清理 Windows 规则集",
+  "version": "1.0.0",
+  "updated": "2026-12-17",
+  "description": "Windows 清理规则集：分类 → 条目 → 路径 + 全局过滤器（atom 表达式）。",
+  "filters": [
+    { "id": "1", "column": "filename", "relation": "is", "value": "desktop.ini", "action": "exclude", "note": "资源管理器配置文件，不删" },
+    { "id": "2", "column": "filename", "relation": "begin with", "value": "minclean", "action": "exclude", "note": "保护本工具自己的临时文件" },
+    { "id": "3", "column": "age", "relation": "less", "value": "1", "action": "exclude", "note": "24 小时内改动过的文件不动，避免删到正在使用的临时文件" },
+    { "id": "4", "column": "filename", "relation": "match", "value": "\\.log$", "action": "include", "note": "只收 .log 文件" },
+    { "id": "5", "column": "filename", "relation": "match", "value": "^thumbcache_.*\\.db$", "action": "include", "note": "缩略图缓存" },
+    { "id": "6", "column": "filename", "relation": "match", "value": "^iconcache_.*\\.db$", "action": "include", "note": "图标缓存" }
+  ],
+  "categories": [
+    {
+      "id": "1",
+      "title": "系统垃圾",
+      "icon": "system",
+      "tips": "清理系统产生的日志、临时文件和缓存等垃圾。",
+      "items": [
+        {
+          "id": "1001",
+          "title": "系统临时文件",
+          "tips": "Windows 和各程序运行时产生的临时文件，24 小时内改动过的会自动跳过。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%TEMP%", "level": 1, "filters": "(1+2+3)" },
+            { "value": "%WINDIR%\\Temp", "level": 1, "filters": "(1+2+3)", "admin": true }
+          ]
+        },
+        {
+          "id": "1002",
+          "title": "系统日志与错误报告",
+          "tips": "程序崩溃转储、Windows 错误报告（WER）和系统日志。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\CrashDumps", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Windows\\WER", "level": 1 },
+            { "value": "%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportArchive", "level": 1, "admin": true },
+            { "value": "%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportQueue", "level": 1, "admin": true },
+            { "value": "%WINDIR%\\Logs\\CBS", "level": -1, "filename": "\\.log$", "admin": true },
+            { "value": "%WINDIR%\\Minidump", "level": 1, "admin": true }
+          ]
+        },
+        {
+          "id": "1003",
+          "title": "Windows 更新缓存",
+          "tips": "系统更新下载后留下的安装包缓存，需要管理员权限。",
+          "recommend": true,
+          "admin": true,
+          "type": "files",
+          "paths": [
+            { "value": "%WINDIR%\\SoftwareDistribution\\Download", "level": 1 }
+          ]
+        },
+        {
+          "id": "1004",
+          "title": "显卡着色器缓存",
+          "tips": "NVIDIA / AMD / Intel 的着色器缓存，删除后会自动重建，游戏首次启动会重新编译略卡一下。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\NVIDIA\\DXCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\NVIDIA\\GLCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\D3DSCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\AMD\\DxCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Intel\\ShaderCache", "level": 1 }
+          ]
+        },
+        {
+          "id": "1005",
+          "title": "缩略图与图标缓存",
+          "tips": "资源管理器的缩略图/图标缓存，正被占用时可能删不掉，重启资源管理器后清理更彻底。",
+          "recommend": false,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer", "level": -1, "filename": "^(thumbcache_|iconcache_).*\\.db$" }
+          ]
+        },
+        {
+          "id": "1006",
+          "title": "回收站",
+          "tips": "清空回收站后文件将无法恢复，请确认里面没有还要用的东西。",
+          "recommend": false,
+          "type": "recyclebin",
+          "paths": []
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "title": "上网垃圾",
+      "icon": "browser",
+      "tips": "清理 Chrome、Edge、Firefox 等浏览器产生的缓存文件。",
+      "items": [
+        {
+          "id": "2001",
+          "title": "Chrome 浏览器缓存",
+          "tips": "网页缓存、代码缓存、GPU 缓存等，不会动书签、密码和登录状态。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Service Worker\\CacheStorage", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Service Worker\\ScriptCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GrShaderCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\ShaderCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\DawnGraphiteCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\DawnWebGPUCache", "level": 1 }
+          ]
+        },
+        {
+          "id": "2002",
+          "title": "Edge 浏览器缓存",
+          "tips": "网页缓存、代码缓存、GPU 缓存等，不会动收藏夹、密码和登录状态。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Service Worker\\CacheStorage", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Service Worker\\ScriptCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GrShaderCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\ShaderCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\DawnGraphiteCache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\DawnWebGPUCache", "level": 1 }
+          ]
+        },
+        {
+          "id": "2003",
+          "title": "Firefox 浏览器缓存",
+          "tips": "Firefox 的网页缓存（cache2 目录）。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2", "level": 1 }
+          ]
+        },
+        {
+          "id": "2004",
+          "title": "浏览器崩溃转储",
+          "tips": "Chrome / Edge 崩溃时留下的转储文件，只用于问题排查。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Crashpad\\reports", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Crashpad\\reports", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Crashpad\\reports", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Crashpad\\reports", "level": 1 }
+          ]
+        },
+        {
+          "id": "2005",
+          "title": "Chrome 本地 AI 模型",
+          "tips": "Chrome 的端侧 AI 模型文件，删了 Chrome 可能自己重新下载回来。",
+          "recommend": false,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\OptGuideOnDeviceModel", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\OptGuideOnDeviceClassifierModel", "level": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "title": "应用垃圾",
+      "icon": "app",
+      "tips": "清理常用软件产生的缓存和日志。",
+      "items": [
+        {
+          "id": "3001",
+          "title": "剪映缓存与日志",
+          "tips": "剪映的 Cache 和 Log 目录，不含素材组件和草稿。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\JianyingPro\\User Data\\Cache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\JianyingPro\\User Data\\Log", "level": 1 }
+          ]
+        },
+        {
+          "id": "3002",
+          "title": "QQ 缓存",
+          "tips": "QQ NT 内核的网页缓存和崩溃转储，不包含聊天记录。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%APPDATA%\\QQ\\Cache", "level": 1 },
+            { "value": "%APPDATA%\\QQ\\Code Cache", "level": 1 },
+            { "value": "%APPDATA%\\QQ\\GPUCache", "level": 1 },
+            { "value": "%APPDATA%\\QQ\\DawnGraphiteCache", "level": 1 },
+            { "value": "%APPDATA%\\QQ\\DawnWebGPUCache", "level": 1 },
+            { "value": "%APPDATA%\\QQ\\Crashpad\\reports", "level": 1 },
+            { "value": "%APPDATA%\\QQEX\\Cache", "level": 1 },
+            { "value": "%APPDATA%\\QQEX\\Code Cache", "level": 1 },
+            { "value": "%APPDATA%\\QQEX\\GPUCache", "level": 1 },
+            { "value": "%APPDATA%\\QQEX\\DawnGraphiteCache", "level": 1 },
+            { "value": "%APPDATA%\\QQEX\\DawnWebGPUCache", "level": 1 }
+          ]
+        },
+        {
+          "id": "3003",
+          "title": "抖音客户端缓存",
+          "tips": "抖音桌面端的网页缓存和 GPU 缓存。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%APPDATA%\\douyin\\Cache", "level": 1 },
+            { "value": "%APPDATA%\\douyin\\Code Cache", "level": 1 },
+            { "value": "%APPDATA%\\douyin\\GPUCache", "level": 1 },
+            { "value": "%APPDATA%\\douyin\\DawnGraphiteCache", "level": 1 },
+            { "value": "%APPDATA%\\douyin\\DawnWebGPUCache", "level": 1 },
+            { "value": "%APPDATA%\\douyin\\Crashpad\\reports", "level": 1 }
+          ]
+        },
+        {
+          "id": "3004",
+          "title": "直播伴侣缓存",
+          "tips": "抖音直播伴侣的网页缓存和 GPU 缓存。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%APPDATA%\\webcast_mate\\Cache", "level": 1 },
+            { "value": "%APPDATA%\\webcast_mate\\Code Cache", "level": 1 },
+            { "value": "%APPDATA%\\webcast_mate\\GPUCache", "level": 1 },
+            { "value": "%APPDATA%\\webcast_mate\\DawnGraphiteCache", "level": 1 },
+            { "value": "%APPDATA%\\webcast_mate\\DawnWebGPUCache", "level": 1 }
+          ]
+        },
+        {
+          "id": "3005",
+          "title": "VS Code 缓存",
+          "tips": "VS Code 的缓存、扩展 VSIX 缓存和日志，不含设置和扩展本体。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%APPDATA%\\Code\\Cache", "level": 1 },
+            { "value": "%APPDATA%\\Code\\Code Cache", "level": 1 },
+            { "value": "%APPDATA%\\Code\\CachedData", "level": 1 },
+            { "value": "%APPDATA%\\Code\\CachedExtensionVSIXs", "level": 1 },
+            { "value": "%APPDATA%\\Code\\GPUCache", "level": 1 },
+            { "value": "%APPDATA%\\Code\\logs", "level": 1 }
+          ]
+        },
+        {
+          "id": "3006",
+          "title": "网易云音乐缓存",
+          "tips": "网易云音乐的 Cache、Log 和 dumps 目录。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\NetEase\\CloudMusic\\Cache", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\NetEase\\CloudMusic\\Log", "level": 1 },
+            { "value": "%LOCALAPPDATA%\\NetEase\\CloudMusic\\dumps", "level": 1 }
+          ]
+        },
+        {
+          "id": "3007",
+          "title": "腾讯系日志",
+          "tips": "QQ、微信等腾讯软件写入的日志目录。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%APPDATA%\\Tencent\\Logs", "level": 1 }
+          ]
+        },
+        {
+          "id": "3008",
+          "title": "NVIDIA App 更新缓存",
+          "tips": "NVIDIA App 下载好的驱动更新包缓存，删了不影响驱动，需要时自动重下。",
+          "recommend": true,
+          "admin": true,
+          "type": "files",
+          "paths": [
+            { "value": "%PROGRAMDATA%\\NVIDIA Corporation\\NVIDIA App\\UpdateFramework\\ota-artifacts", "level": 1 }
+          ]
+        },
+        {
+          "id": "3009",
+          "title": "pip 缓存",
+          "tips": "Python 包管理器的下载缓存，删了下次安装会重新下载。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\pip\\cache", "level": 1 }
+          ]
+        },
+        {
+          "id": "3010",
+          "title": "npm 缓存",
+          "tips": "Node.js 包管理器的下载缓存。",
+          "recommend": true,
+          "type": "files",
+          "paths": [
+            { "value": "%LOCALAPPDATA%\\npm-cache", "level": 1 },
+            { "value": "%APPDATA%\\npm-cache", "level": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "title": "可选清理",
+      "icon": "optional",
+      "tips": "删之前建议自己先看一眼的项目，默认不勾选。",
+      "items": [
+        {
+          "id": "4001",
+          "title": "下载文件夹",
+          "tips": "清空「下载」文件夹，里面可能有你还要用的文件，默认不勾选。",
+          "recommend": false,
+          "type": "files",
+          "paths": [
+            { "value": "%USERPROFILE%\\Downloads", "level": 1 }
+          ]
+        },
+        {
+          "id": "4002",
+          "title": "内核转储与系统报告",
+          "tips": "LiveKernelReports 和 MEMORY.DMP 等蓝屏/内核转储文件，需要管理员权限。",
+          "recommend": false,
+          "admin": true,
+          "type": "files",
+          "paths": [
+            { "value": "%WINDIR%\\LiveKernelReports", "level": 1 },
+            { "value": "%WINDIR%\\MEMORY.DMP", "level": 0 }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# UTF-8
+# 安装程序 exe 的版本资源
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 3, 0, 0),
+    prodvers=(1, 3, 0, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo(
+      [
+        StringTable(
+          '080404b0',
+          [StringStruct('CompanyName', 'MinClean'),
+           StringStruct('FileDescription', '极简清理 安装程序'),
+           StringStruct('FileVersion', '1.3.0'),
+           StringStruct('InternalName', 'MinCleanSetup'),
+           StringStruct('LegalCopyright', 'GPL-3.0'),
+           StringStruct('OriginalFilename', '极简清理-安装包.exe'),
+           StringStruct('ProductName', '极简清理'),
+           StringStruct('ProductVersion', '1.3.0')])
+      ]
+    ),
+    VarFileInfo([VarStruct('Translation', [2052, 1200])])
+  ]
+)
